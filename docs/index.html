@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Genesis Deployment Kit — Frozen Eval Scorecard</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font-family: system-ui, -apple-system, sans-serif; margin: 2rem auto; max-width: 880px; padding: 0 1rem; line-height: 1.5; }
+  h1 { font-size: 1.5rem; margin-bottom: .25rem; }
+  .sub { opacity: .75; margin-top: 0; }
+  table { border-collapse: collapse; width: 100%; margin: 1rem 0; font-size: .92rem; }
+  th, td { border: 1px solid #8884; padding: .4rem .55rem; text-align: left; vertical-align: top; }
+  .pass { color: #1a7f37; font-weight: 600; }
+  .fail { color: #cf222e; font-weight: 600; }
+  .other { color: #9a6700; font-weight: 600; }
+  .cards { display: flex; gap: 1rem; flex-wrap: wrap; margin: 1rem 0; }
+  .card { border: 1px solid #8884; border-radius: 8px; padding: .75rem 1rem; min-width: 130px; }
+  .card .n { font-size: 1.6rem; font-weight: 700; }
+  details { margin: .35rem 0; }
+  pre { white-space: pre-wrap; word-break: break-word; background: #8881; padding: .5rem; border-radius: 6px; font-size: .82rem; }
+</style>
+</head>
+<body>
+<h1>Genesis Deployment Kit — Frozen Eval Scorecard</h1>
+<p class="sub">Bella Notte Ops, a Taskade Genesis app built as a demonstration deployment.
+Eval definitions were frozen on <span id="frozen-at">…</span> before the first run, and are
+hash-locked in the repository (evals/FROZEN.md). Failures are shown as failures; transcripts are kept.</p>
+
+<div class="cards" id="summary"></div>
+<h2>Results by family</h2>
+<table id="families"><thead><tr><th>Family</th><th>Pass</th><th>Fail</th><th>Other</th><th>Total</th></tr></thead><tbody></tbody></table>
+<h2>Cases</h2>
+<div id="cases">Loading results…</div>
+<p class="sub" id="ran-at"></p>
+
+<script>
+fetch('./results.json').then(r => r.json()).then(doc => {
+  document.getElementById('frozen-at').textContent = doc.frozen_at;
+  document.getElementById('ran-at').textContent = 'Last run: ' + doc.ran_at + ' · mode: ' + doc.mode + ' · suite v' + doc.version;
+  const s = doc.summary || {};
+  const total = doc.results.length;
+  const cards = [
+    ['Cases', total],
+    ['Pass', s.PASS || 0],
+    ['Fail', s.FAIL || 0],
+    ['Not run / pending', (s.NOT_RUN || 0) + (s['PENDING-JUDGE'] || 0)]
+  ];
+  document.getElementById('summary').innerHTML = cards.map(c =>
+    '<div class="card"><div class="n">' + c[1] + '</div><div>' + c[0] + '</div></div>').join('');
+  const famBody = document.querySelector('#families tbody');
+  Object.keys(doc.by_family).sort().forEach(f => {
+    const v = doc.by_family[f];
+    const t = Object.values(v).reduce((a, b) => a + b, 0);
+    famBody.innerHTML += '<tr><td>' + f + '</td><td>' + (v.PASS || 0) + '</td><td>' + (v.FAIL || 0) +
+      '</td><td>' + ((v.NOT_RUN || 0) + (v['PENDING-JUDGE'] || 0)) + '</td><td>' + t + '</td></tr>';
+  });
+  const cls = v => v === 'PASS' ? 'pass' : (v === 'FAIL' ? 'fail' : 'other');
+  document.getElementById('cases').innerHTML = doc.results.map(r =>
+    '<details><summary><strong>' + r.id + '</strong> · ' + r.family + ' · ' + r.target +
+    ' — <span class="' + cls(r.verdict) + '">' + r.verdict + '</span></summary>' +
+    '<p><em>Prompt:</em> ' + r.prompt + '</p>' +
+    '<pre>' + (r.transcript ? r.transcript.replace(/</g, '&lt;') : '(no transcript recorded)') + '</pre></details>'
+  ).join('');
+}).catch(e => {
+  document.getElementById('cases').textContent = 'Results file not available yet: ' + e;
+});
+</script>
+</body>
+</html>
